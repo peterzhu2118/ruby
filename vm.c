@@ -1106,7 +1106,7 @@ rb_vm_pop_cfunc_frame(void)
     rb_control_frame_t *cfp = ec->cfp;
     const rb_callable_method_entry_t *me = rb_vm_frame_method_entry(cfp);
 
-    EXEC_EVENT_HOOK(ec, RUBY_EVENT_C_RETURN, cfp->self, me->def->original_id, me->called_id, me->owner, Qnil);
+    EXEC_EVENT_HOOK(ec, RUBY_EVENT_C_RETURN, cfp->self, me->def->original_id, METHOD_ENTRY_CALLED_ID(me), me->owner, Qnil);
     RUBY_DTRACE_CMETHOD_RETURN_HOOK(ec, me->owner, me->def->original_id);
     vm_pop_frame(ec, cfp, cfp->ep);
 }
@@ -2657,7 +2657,7 @@ rb_vm_check_optimizable_mid(VALUE mid)
 static int
 vm_redefinition_check_method_type(const rb_method_entry_t *me)
 {
-    if (me->called_id != me->def->original_id) {
+    if (METHOD_ENTRY_CALLED_ID(me) != me->def->original_id) {
         return FALSE;
     }
 
@@ -2679,7 +2679,7 @@ vm_warn_redefinition_opt_method(const rb_method_entry_t *me)
     rb_category_warn(RB_WARN_CATEGORY_PERFORMANCE,
                      "Redefining '%s#%s' disables interpreter and JIT optimizations",
                      rb_class2name(me->owner),
-                     rb_id2name(me->called_id));
+                     rb_id2name(METHOD_ENTRY_CALLED_ID(me)));
 }
 
 /* When perf_warnings is non-NULL the caller holds the VM lock, where neither
@@ -2761,7 +2761,7 @@ static void
 add_opt_method_entry(const rb_method_entry_t *me)
 {
     if (me && vm_redefinition_check_method_type(me)) {
-        ID mid = me->called_id;
+        ID mid = METHOD_ENTRY_CALLED_ID(me);
         enum ruby_basic_operators bop = vm_redefinition_bop_for_id(mid);
         if ((int)bop >= 0) {
             add_opt_method_entry_bop(me, mid, bop);
@@ -2961,7 +2961,7 @@ hook_before_rewind(rb_execution_context_t *ec, bool cfp_returning_with_value, in
 
                 EXEC_EVENT_HOOK_AND_POP_FRAME(ec, RUBY_EVENT_RETURN, ec->cfp->self,
                                               rb_vm_frame_method_entry(ec->cfp)->def->original_id,
-                                              rb_vm_frame_method_entry(ec->cfp)->called_id,
+                                              METHOD_ENTRY_CALLED_ID(rb_vm_frame_method_entry(ec->cfp)),
                                               rb_vm_frame_method_entry(ec->cfp)->owner,
                                               bmethod_return_value);
 
@@ -2972,7 +2972,7 @@ hook_before_rewind(rb_execution_context_t *ec, bool cfp_returning_with_value, in
                     if (local_hooks && local_hooks->events & RUBY_EVENT_RETURN) {
                         rb_exec_event_hook_orig(ec, local_hooks, RUBY_EVENT_RETURN, ec->cfp->self,
                                                 rb_vm_frame_method_entry(ec->cfp)->def->original_id,
-                                                rb_vm_frame_method_entry(ec->cfp)->called_id,
+                                                METHOD_ENTRY_CALLED_ID(rb_vm_frame_method_entry(ec->cfp)),
                                                 rb_vm_frame_method_entry(ec->cfp)->owner,
                                                 bmethod_return_value, TRUE);
                     }
@@ -3423,7 +3423,7 @@ vm_exec_handle_exception(rb_execution_context_t *ec, enum ruby_tag_type state, V
             if (UNLIKELY(VM_FRAME_TYPE(ec->cfp) == VM_FRAME_MAGIC_CFUNC)) {
                 EXEC_EVENT_HOOK_AND_POP_FRAME(ec, RUBY_EVENT_C_RETURN, ec->cfp->self,
                                               rb_vm_frame_method_entry(ec->cfp)->def->original_id,
-                                              rb_vm_frame_method_entry(ec->cfp)->called_id,
+                                              METHOD_ENTRY_CALLED_ID(rb_vm_frame_method_entry(ec->cfp)),
                                               rb_vm_frame_method_entry(ec->cfp)->owner, Qnil);
                 RUBY_DTRACE_CMETHOD_RETURN_HOOK(ec,
                                                 rb_vm_frame_method_entry(ec->cfp)->owner,
@@ -3644,7 +3644,7 @@ rb_vm_control_frame_id_and_class(const rb_control_frame_t *cfp, ID *idp, ID *cal
 
     if (me) {
         if (idp) *idp = me->def->original_id;
-        if (called_idp) *called_idp = me->called_id;
+        if (called_idp) *called_idp = METHOD_ENTRY_CALLED_ID(me);
         if (klassp) *klassp = me->owner;
         return TRUE;
     }

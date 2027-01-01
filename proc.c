@@ -2849,7 +2849,7 @@ method_name(VALUE obj)
     struct METHOD *data;
 
     TypedData_Get_Struct(obj, struct METHOD, &method_data_type, data);
-    return ID2SYM(data->me->called_id);
+    return ID2SYM(METHOD_ENTRY_CALLED_ID(data->me));
 }
 
 /*
@@ -3452,7 +3452,7 @@ call_method_data(rb_execution_context_t *ec, const struct METHOD *data,
                  int argc, const VALUE *argv, VALUE passed_procval, int kw_splat)
 {
     vm_passed_block_handler_set(ec, proc_to_block_handler(passed_procval));
-    return rb_vm_call_kw(ec, data->recv, data->me->called_id, argc, argv,
+    return rb_vm_call_kw(ec, data->recv, METHOD_ENTRY_CALLED_ID(data->me), argc, argv,
                          method_callable_method_entry(data), kw_splat);
 }
 
@@ -3582,7 +3582,7 @@ convert_umethod_to_method_components(const struct METHOD *data, VALUE recv, VALU
                 iclass = klass;
             }
         }
-        me = (const rb_method_entry_t *) rb_method_entry_complement_defined_class(me, me->called_id, klass);
+        me = (const rb_method_entry_t *) rb_method_entry_complement_defined_class(me, METHOD_ENTRY_CALLED_ID(me), klass);
     }
 
     *methclass_out = methclass;
@@ -3679,10 +3679,10 @@ umethod_bind_call(int argc, VALUE *argv, VALUE method)
     const struct METHOD *data;
     TypedData_Get_Struct(method, struct METHOD, &method_data_type, data);
 
-    const rb_callable_method_entry_t *cme = rb_callable_method_entry(CLASS_OF(recv), data->me->called_id);
+    const rb_callable_method_entry_t *cme = rb_callable_method_entry(CLASS_OF(recv), METHOD_ENTRY_CALLED_ID(data->me));
     if (data->me == (const rb_method_entry_t *)cme) {
         vm_passed_block_handler_set(ec, proc_to_block_handler(passed_procval));
-        return rb_vm_call_kw(ec, recv, cme->called_id, argc, argv, cme, RB_PASS_CALLED_KEYWORDS);
+        return rb_vm_call_kw(ec, recv, METHOD_ENTRY_CALLED_ID(cme), argc, argv, cme, RB_PASS_CALLED_KEYWORDS);
     }
     else {
         VALUE methclass, klass, iclass;
@@ -4226,8 +4226,8 @@ method_inspect(VALUE method)
         }
     }
     rb_str_buf_cat2(str, sharp);
-    rb_str_append(str, rb_id2str(data->me->called_id));
-    if (data->me->called_id != def->original_id) {
+    rb_str_append(str, rb_id2str(METHOD_ENTRY_CALLED_ID(data->me)));
+    if (METHOD_ENTRY_CALLED_ID(data->me) != def->original_id) {
         rb_str_catf(str, "(%"PRIsVALUE")",
                     rb_id2str(def->original_id));
     }

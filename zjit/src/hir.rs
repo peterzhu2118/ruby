@@ -2455,7 +2455,7 @@ impl<'a> std::fmt::Display for InsnPrinter<'a> {
                     Some(block) => self.block_handler(block),
                     None => format!("{:p}", ptr::null::<u8>()),
                 };
-                let method_name = unsafe { (**cme).called_id };
+                let method_name = unsafe { get_cme_called_id(*cme) };
                 write!(f, "SendDirect {recv}, {block}, :{method_name} ({:?})", self.ptr_map.map_ptr(*iseq))?;
                 if *jit_entry_idx != 0 {
                     write!(f, ", jit_entry_idx={jit_entry_idx}")?;
@@ -2468,7 +2468,7 @@ impl<'a> std::fmt::Display for InsnPrinter<'a> {
                     write!(f, "PushInlineFrame <block>, {recv} ({:?})", self.ptr_map.map_ptr(*iseq))?;
                     write!(f, ", captured={captured}")?;
                 } else {
-                    let method_name = unsafe { (**cme).called_id };
+                    let method_name = unsafe { get_cme_called_id(*cme) };
                     write!(f, "PushInlineFrame :{method_name}, {recv} ({:?})", self.ptr_map.map_ptr(*iseq))?;
                 }
                 write!(f, ", num_args={num_args}")?;
@@ -5883,7 +5883,7 @@ impl Function {
         // Find the `argc` (arity) of the C method, which describes the parameters it expects
         let cfunc_argc = unsafe { get_mct_argc(cfunc) };
         let cfunc_ptr = unsafe { get_mct_func(cfunc) }.cast();
-        let name = unsafe { (*cme).called_id };
+        let name = unsafe { get_cme_called_id(cme) };
 
         // Look up annotations
         let props = ZJITState::get_method_annotations().get_cfunc_properties(cme);
@@ -6415,7 +6415,7 @@ impl Function {
                                     }
 
                                     // Use CCallWithFrame for the C function.
-                                    let name = unsafe { (*super_cme).called_id };
+                                    let name = unsafe { get_cme_called_id(super_cme) };
                                     let owner = unsafe { (*super_cme).owner };
                                     let return_type = props.return_type;
                                     let elidable = props.elidable;
@@ -6465,7 +6465,7 @@ impl Function {
                                     }
 
                                     // Use CCallVariadic for the variadic C function.
-                                    let name = unsafe { (*super_cme).called_id };
+                                    let name = unsafe { get_cme_called_id(super_cme) };
                                     let owner = unsafe { (*super_cme).owner };
                                     let return_type = props.return_type;
                                     let elidable = props.elidable;
@@ -7362,7 +7362,7 @@ impl Function {
 
     fn count_not_inlined_cfunc(&mut self, block: BlockId, cme: *const rb_callable_method_entry_t) {
         let owner = unsafe { (*cme).owner };
-        let called_id = unsafe { (*cme).called_id };
+        let called_id = unsafe { get_cme_called_id(cme) };
         let qualified_method_name = qualified_method_name(owner, called_id);
         let not_inlined_cfunc_counter_pointers = ZJITState::get_not_inlined_cfunc_counter_pointers();
         let counter_ptr = not_inlined_cfunc_counter_pointers.entry(qualified_method_name.clone()).or_insert_with(|| Box::new(0));
@@ -7382,7 +7382,7 @@ impl Function {
 
     fn count_not_annotated_cfunc(&mut self, block: BlockId, send: InsnId, cme: *const rb_callable_method_entry_t) {
         let owner = unsafe { (*cme).owner };
-        let called_id = unsafe { (*cme).called_id };
+        let called_id = unsafe { get_cme_called_id(cme) };
         let qualified_method_name = qualified_method_name(owner, called_id);
         let not_annotated_cfunc_counter_pointers = ZJITState::get_not_annotated_cfunc_counter_pointers();
         let counter_ptr = not_annotated_cfunc_counter_pointers.entry(qualified_method_name.clone()).or_insert_with(|| Box::new(0));

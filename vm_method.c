@@ -1370,7 +1370,7 @@ static const rb_method_entry_t *
 method_entry_clone(const rb_method_entry_t *src_me, bool replacement)
 {
     rb_method_definition_t *src_def = rb_method_entry_def_acquire(src_me);
-    rb_method_entry_t *me = rb_method_entry_alloc(src_me->called_id, src_me->owner, src_me->defined_class, src_def, replacement || METHOD_ENTRY_COMPLEMENTED(src_me));
+    rb_method_entry_t *me = rb_method_entry_alloc(METHOD_ENTRY_CALLED_ID(src_me), src_me->owner, src_me->defined_class, src_def, replacement || METHOD_ENTRY_COMPLEMENTED(src_me));
 
     METHOD_ENTRY_FLAGS_COPY(me, src_me);
 
@@ -1381,14 +1381,14 @@ method_entry_clone(const rb_method_entry_t *src_me, bool replacement)
         const rb_method_entry_t *orig_me = src_def->body.refined.orig_me;
         VM_ASSERT(orig_me->def->type != VM_METHOD_TYPE_REFINED);
 
-        rb_method_entry_t *orig_clone = rb_method_entry_alloc(orig_me->called_id,
+        rb_method_entry_t *orig_clone = rb_method_entry_alloc(METHOD_ENTRY_CALLED_ID(orig_me),
                 orig_me->owner, orig_me->defined_class, orig_me->def, replacement || METHOD_ENTRY_COMPLEMENTED(orig_me));
         METHOD_ENTRY_FLAGS_COPY(orig_clone, orig_me);
 
         // Clone definition, since writing a VALUE to a shared definition
         // can create reference edges we can't run WBs for.
         rb_method_definition_t *clone_def =
-            rb_method_definition_create(VM_METHOD_TYPE_REFINED, src_me->called_id);
+            rb_method_definition_create(VM_METHOD_TYPE_REFINED, METHOD_ENTRY_CALLED_ID(src_me));
         rb_method_definition_set(me, clone_def, orig_clone);
     }
     return me;
@@ -1436,7 +1436,7 @@ rb_method_entry_copy(rb_method_entry_t *dst, const rb_method_entry_t *src)
     method_definition_release(dst->def);
     *(rb_method_definition_t **)&dst->def = method_definition_addref(src->def, METHOD_ENTRY_COMPLEMENTED(src));
     method_definition_reset(dst);
-    dst->called_id = src->called_id;
+    dst->called_id = METHOD_ENTRY_CALLED_ID(src);
     RB_OBJ_WRITE((VALUE)dst, &dst->owner, src->owner);
     RB_OBJ_WRITE((VALUE)dst, &dst->defined_class, src->defined_class);
     METHOD_ENTRY_FLAGS_COPY(dst, src);
@@ -1454,14 +1454,14 @@ make_method_entry_refined(VALUE owner, rb_method_entry_t *me, VALUE *perf_warnin
         rb_vm_check_redefinition_opt_method(me, me->owner, perf_warnings);
 
         struct rb_method_entry_struct *orig_me =
-            rb_method_entry_alloc(me->called_id,
+            rb_method_entry_alloc(METHOD_ENTRY_CALLED_ID(me),
                                   me->owner,
                                   me->defined_class,
                                   me->def,
                                   true);
         METHOD_ENTRY_FLAGS_COPY(orig_me, me);
 
-        def = rb_method_definition_create(VM_METHOD_TYPE_REFINED, me->called_id);
+        def = rb_method_definition_create(VM_METHOD_TYPE_REFINED, METHOD_ENTRY_CALLED_ID(me));
         rb_method_definition_set(me, def, orig_me);
         METHOD_ENTRY_VISI_SET(me, METHOD_VISI_PUBLIC);
     }
@@ -1849,7 +1849,7 @@ get_overloaded_cme(const rb_callable_method_entry_t *cme)
     else {
         // create
         rb_method_definition_t *def = rb_method_definition_create(VM_METHOD_TYPE_ISEQ, cme->def->original_id);
-        rb_method_entry_t *me = rb_method_entry_alloc(cme->called_id,
+        rb_method_entry_t *me = rb_method_entry_alloc(METHOD_ENTRY_CALLED_ID(cme),
                                                       cme->owner,
                                                       cme->defined_class,
                                                       def,
@@ -2101,7 +2101,7 @@ prepare_callable_method_entry(VALUE defined_class, ID id, const rb_method_entry_
                 VM_ASSERT(!METHOD_ENTRY_INVALIDATED(cme));
             }
             else if (create) {
-                cme = rb_method_entry_complement_defined_class(me, me->called_id, defined_class);
+                cme = rb_method_entry_complement_defined_class(me, METHOD_ENTRY_CALLED_ID(me), defined_class);
                 // Others may be marking a published table: with Ractors, insert
                 // into a copy and publish that, as for the cc table.
                 if (!mtbl) {
@@ -2152,7 +2152,7 @@ rb_funcallv_uncached(VALUE recv, ID mid, int argc, const VALUE *argv)
 
     if (UNLIKELY(me->defined_class == 0)) {
         // produce a transient CME that will get collected
-        cme = rb_method_entry_complement_defined_class(me, me->called_id, defined_class);
+        cme = rb_method_entry_complement_defined_class(me, METHOD_ENTRY_CALLED_ID(me), defined_class);
     }
     else {
         cme = (const rb_callable_method_entry_t *)me;
@@ -2184,7 +2184,7 @@ cached_callable_method_entry(VALUE klass, ID mid)
         VM_ASSERT(vm_ccs_p(ccs));
 
         if (LIKELY(!METHOD_ENTRY_INVALIDATED(ccs->cme))) {
-            VM_ASSERT(ccs->cme->called_id == mid);
+            VM_ASSERT(METHOD_ENTRY_CALLED_ID(ccs->cme) == mid);
             RB_DEBUG_COUNTER_INC(ccs_found);
             return ccs->cme;
         }
@@ -2279,7 +2279,7 @@ callable_method_entry_or_negative(VALUE klass, ID mid, VALUE *defined_class_ptr)
             VM_ASSERT(vm_ccs_p(ccs));
 
             if (LIKELY(!METHOD_ENTRY_INVALIDATED(ccs->cme))) {
-                VM_ASSERT(ccs->cme->called_id == mid);
+                VM_ASSERT(METHOD_ENTRY_CALLED_ID(ccs->cme) == mid);
                 if (defined_class_ptr != NULL) *defined_class_ptr = ccs->cme->defined_class;
                 RB_DEBUG_COUNTER_INC(ccs_found);
                 return ccs->cme;
@@ -2427,7 +2427,7 @@ resolve_refined_method(VALUE refinements, const rb_method_entry_t *me, VALUE *de
             if (RB_TYPE_P(me->owner, T_MODULE) && defined_class_ptr && RB_TYPE_P(*defined_class_ptr, T_ICLASS)) {
                 refinement = module_refinement_iclass(refinement, *defined_class_ptr);
             }
-            tmp_me = search_method_protect(refinement, me->called_id, defined_class_ptr);
+            tmp_me = search_method_protect(refinement, METHOD_ENTRY_CALLED_ID(me), defined_class_ptr);
 
             if (tmp_me && tmp_me->def->type != VM_METHOD_TYPE_REFINED) {
                 return tmp_me;
@@ -2450,7 +2450,7 @@ resolve_refined_method(VALUE refinements, const rb_method_entry_t *me, VALUE *de
             return 0;
         }
 
-        me = search_method_protect(super, me->called_id, defined_class_ptr);
+        me = search_method_protect(super, METHOD_ENTRY_CALLED_ID(me), defined_class_ptr);
     }
     return me;
 }
@@ -2468,7 +2468,7 @@ rb_resolve_refined_method_callable(VALUE refinements, const rb_callable_method_e
     const rb_method_entry_t *resolved_me = resolve_refined_method(refinements, (const rb_method_entry_t *)me, &defined_class);
 
     if (resolved_me && resolved_me->defined_class == 0) {
-        return rb_method_entry_complement_defined_class(resolved_me, me->called_id, defined_class);
+        return rb_method_entry_complement_defined_class(resolved_me, METHOD_ENTRY_CALLED_ID(me), defined_class);
     }
     else {
         return (const rb_callable_method_entry_t *)resolved_me;
@@ -3190,7 +3190,7 @@ rb_add_alias(VALUE klass, ID alias_name, ID original_name, rb_method_visibility_
 
         RB_VM_LOCKING() {
             alias_me = rb_method_entry_make(target_klass, alias_name, target_klass, visi,
-                                            VM_METHOD_TYPE_ALIAS, NULL, orig_me->called_id,
+                                            VM_METHOD_TYPE_ALIAS, NULL, METHOD_ENTRY_CALLED_ID(orig_me),
                                             (void *)rb_method_entry_clone(orig_me), &warnings);
         }
 

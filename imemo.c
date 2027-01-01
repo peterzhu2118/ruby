@@ -29,7 +29,7 @@ rb_imemo_callcache_get_data(VALUE obj, struct rb_imemo_callcache_data *data)
     if (cc->klass == Qundef) return false;
 
     data->klass = cc->klass;
-    data->called_id = vm_cc_cme(cc)->called_id;
+    data->called_id = METHOD_ENTRY_CALLED_ID(vm_cc_cme(cc));
     return true;
 }
 

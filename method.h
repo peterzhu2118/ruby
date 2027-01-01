@@ -78,6 +78,7 @@ extern bool rb_method_entries_assumed_cached;
 #define METHOD_ENTRY_CACHED(me)              (rb_method_entries_assumed_cached || ((me)->flags & IMEMO_FL_USER4))
 #define METHOD_ENTRY_INVALIDATED(me)         ((me)->flags & IMEMO_FL_USER5)
 #define METHOD_ENTRY_INVALIDATED_SET(me)     ((me)->flags |= IMEMO_FL_USER5)
+#define METHOD_ENTRY_CALLED_ID(me)           ((me)->called_id)
 
 #define METHOD_ENTRY_CACHED_SET(me) do { \
     const rb_callable_method_entry_t *rbimpl_cached_me = (me); \

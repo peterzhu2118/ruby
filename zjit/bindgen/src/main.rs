@@ -510,6 +510,7 @@ fn main() {
         .allowlist_function("rb_vm_ci_flag")
         .allowlist_function("rb_vm_ci_kwarg")
         .allowlist_function("rb_METHOD_ENTRY_VISI")
+        .allowlist_function("rb_get_cme_called_id")
         .allowlist_function("rb_RCLASS_ORIGIN")
         .allowlist_function("rb_method_basic_definition_p")
         .allowlist_function("rb_obj_class")

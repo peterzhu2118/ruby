@@ -168,6 +168,12 @@ rb_METHOD_ENTRY_VISI(const rb_callable_method_entry_t *me)
     return METHOD_ENTRY_VISI(me);
 }
 
+ID
+rb_get_cme_called_id(const rb_callable_method_entry_t *cme)
+{
+    return METHOD_ENTRY_CALLED_ID(cme);
+}
+
 rb_method_type_t
 rb_get_cme_def_type(const rb_callable_method_entry_t *cme)
 {

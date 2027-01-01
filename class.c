@@ -1952,7 +1952,7 @@ cache_clear_refined_method(ID key, VALUE value, void *data)
 
     if (me->def->type == VM_METHOD_TYPE_REFINED && me->def->body.refined.orig_me) {
         VALUE klass = (VALUE)data;
-        rb_clear_method_cache(klass, me->called_id);
+        rb_clear_method_cache(klass, METHOD_ENTRY_CALLED_ID(me));
     }
     // Refined method entries without an orig_me is going to stay in the method
     // table of klass, like before the move, so no need to clear the cache.

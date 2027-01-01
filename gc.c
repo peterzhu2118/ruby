@@ -6456,7 +6456,7 @@ rb_raw_obj_info_buitin_type(char *const buff, const size_t buff_size, const VALU
                     const rb_method_entry_t *me = (const rb_method_entry_t *)obj;
 
                     APPEND_F(":%s (%s%s%s%s) type:%s aliased:%d owner:%p defined_class:%p",
-                             rb_id2name(me->called_id),
+                             rb_id2name(METHOD_ENTRY_CALLED_ID(me)),
                              METHOD_ENTRY_VISI(me) == METHOD_VISI_PUBLIC ?  "pub" :
                              METHOD_ENTRY_VISI(me) == METHOD_VISI_PRIVATE ? "pri" : "pro",
                              METHOD_ENTRY_COMPLEMENTED(me) ? ",cmp" : "",
@@ -6515,7 +6515,7 @@ rb_raw_obj_info_buitin_type(char *const buff, const size_t buff_size, const VALU
 
                     APPEND_F("(klass:%.*s cme:%s%s (%p) call:%p",
                              class_name_len, class_name,
-                             cme ? rb_id2name(cme->called_id) : "<NULL>",
+                             cme ? rb_id2name(METHOD_ENTRY_CALLED_ID(cme)) : "<NULL>",
                              cme ? (METHOD_ENTRY_INVALIDATED(cme) ? " [inv]" : "") : "",
                              (void *)cme,
                              (void *)(uintptr_t)vm_cc_call(cc));

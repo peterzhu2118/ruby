@@ -206,7 +206,7 @@ control_frame_dump(const rb_execution_context_t *ec, const rb_control_frame_t *c
         if (me) {
             if (IMEMO_TYPE_P(me, imemo_ment)) {
                 kprintf("  me:\n");
-                kprintf("    called_id: %s, type: %s\n", rb_id2name(me->called_id), rb_method_type_name(me->def->type));
+                kprintf("    called_id: %s, type: %s\n", rb_id2name(METHOD_ENTRY_CALLED_ID(me)), rb_method_type_name(me->def->type));
                 kprintf("    owner class: %s\n", rb_raw_obj_info(buff, 0x100, me->owner));
                 if (me->owner != me->defined_class) {
                     kprintf("    defined_class: %s\n", rb_raw_obj_info(buff, 0x100, me->defined_class));

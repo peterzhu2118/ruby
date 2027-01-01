@@ -2222,8 +2222,8 @@ vm_populate_cc(VALUE klass, const struct rb_callinfo * const ci, ID mid)
     vm_ccs_push(cc_tbl, mid, ccs, ci, cc);
 
     VM_ASSERT(vm_cc_cme(cc) != NULL);
-    VM_ASSERT(cme->called_id == mid);
-    VM_ASSERT(vm_cc_cme(cc)->called_id == mid);
+    VM_ASSERT(METHOD_ENTRY_CALLED_ID(cme) == mid);
+    VM_ASSERT(METHOD_ENTRY_CALLED_ID(vm_cc_cme(cc)) == mid);
 
     if (original_cc_table != cc_tbl) {
         RB_OBJ_ATOMIC_WRITE(klass, &RCLASS_WRITABLE_CC_TBL(klass), cc_tbl);
@@ -2285,7 +2285,7 @@ retry:
                     if (ccs_ci_argc == argc && ccs_ci_flag == flag && ccs_ci_kw_len == kw_len) {
                         RB_DEBUG_COUNTER_INC(cc_found_in_ccs);
 
-                        VM_ASSERT(vm_cc_cme(ccs_cc)->called_id == mid);
+                        VM_ASSERT(METHOD_ENTRY_CALLED_ID(vm_cc_cme(ccs_cc)) == mid);
                         VM_ASSERT(ccs_cc->klass == klass);
                         VM_ASSERT(!METHOD_ENTRY_INVALIDATED(vm_cc_cme(ccs_cc)));
 
@@ -2359,7 +2359,7 @@ rb_vm_search_method_slowpath(const struct rb_callinfo *ci, VALUE klass)
     VM_ASSERT(!vm_cc_resolved_p(cc) || cc->klass == klass);
     VM_ASSERT(!vm_cc_resolved_p(cc) || callable_method_entry_p(vm_cc_cme(cc)));
     VM_ASSERT(!vm_cc_resolved_p(cc) || !METHOD_ENTRY_INVALIDATED(vm_cc_cme(cc)));
-    VM_ASSERT(!vm_cc_resolved_p(cc) || vm_cc_cme(cc)->called_id == vm_ci_mid(ci));
+    VM_ASSERT(!vm_cc_resolved_p(cc) || METHOD_ENTRY_CALLED_ID(vm_cc_cme(cc)) == vm_ci_mid(ci));
 
     return cc;
 }
@@ -2416,7 +2416,7 @@ vm_search_method_slowpath0(VALUE cd_owner, struct rb_call_data *cd, VALUE klass)
 #endif
 #endif // OPT_INLINE_METHOD_CACHE
 
-    if (new_cme) VM_ASSERT(new_cme->called_id == vm_ci_mid(cd->ci));
+    if (new_cme) VM_ASSERT(METHOD_ENTRY_CALLED_ID(new_cme) == vm_ci_mid(cd->ci));
 
     return cc;
 }
@@ -2434,7 +2434,7 @@ vm_cc_hit_p(const struct rb_callcache *cc, const struct rb_call_data *cd, VALUE 
             RB_DEBUG_COUNTER_INC(mc_inline_hit);
             VM_ASSERT(vm_cc_cme(cc) == NULL ||                        // not found
                       (vm_ci_flag(cd->ci) & VM_CALL_SUPER) ||         // search_super w/ define_method
-                      vm_cc_cme(cc)->called_id == vm_ci_mid(cd->ci)); // cme->called_id == ci->mid
+                      METHOD_ENTRY_CALLED_ID(vm_cc_cme(cc)) == vm_ci_mid(cd->ci)); // cme->called_id == ci->mid
 
             return true;
         }
@@ -4455,7 +4455,7 @@ aliased_callable_method_entry(const rb_callable_method_entry_t *me)
                 // orig_me is the unresolved me clone that rb_add_alias stored.
                 VALUE defined_class = rb_find_defined_class_by_owner(me->defined_class, orig_me->owner);
                 VM_ASSERT_TYPE(orig_me->owner, T_MODULE);
-                cme = rb_method_entry_complement_defined_class(orig_me, me->called_id, defined_class);
+                cme = rb_method_entry_complement_defined_class(orig_me, METHOD_ENTRY_CALLED_ID(me), defined_class);
 
                 if (me->def->reference_count == 1) {
                     rbimpl_atomic_ptr_store((volatile void **)&me->def->body.alias.original_me,
@@ -5523,7 +5523,7 @@ vm_search_super_method(const rb_control_frame_t *reg_cfp, struct rb_call_data *c
             // empty_cc_for_super is not markable object
             cd->cc = empty_cc_for_super();
         }
-        else if (cached_cme->called_id != mid) {
+        else if (METHOD_ENTRY_CALLED_ID(cached_cme) != mid) {
             const rb_callable_method_entry_t *cme = rb_callable_method_entry(klass, mid);
             if (cme) {
                 cc = vm_cc_new(klass, cme, vm_call_super_method, cc_type_super);

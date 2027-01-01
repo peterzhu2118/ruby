@@ -1014,7 +1014,7 @@ rb_raise_jump(VALUE mesg, VALUE cause)
     const rb_callable_method_entry_t *me = rb_vm_frame_method_entry(cfp);
     VALUE klass = me->owner;
     VALUE self = cfp->self;
-    ID mid = me->called_id;
+    ID mid = METHOD_ENTRY_CALLED_ID(me);
 
     rb_vm_pop_frame(ec);
     EXEC_EVENT_HOOK(ec, RUBY_EVENT_C_RETURN, self, me->def->original_id, mid, klass, Qnil);
@@ -1213,7 +1213,7 @@ frame_called_id(rb_control_frame_t *cfp)
     const rb_callable_method_entry_t *me = rb_vm_frame_method_entry(cfp);
 
     if (me) {
-        return me->called_id;
+        return METHOD_ENTRY_CALLED_ID(me);
     }
     else {
         return 0;

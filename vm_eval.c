@@ -546,7 +546,7 @@ gccct_method_search(rb_execution_context_t *ec, VALUE recv, ID mid, const struct
         if (LIKELY(vm_cc_class_check(cc, klass))) {
             const rb_callable_method_entry_t *cme = vm_cc_cme(cc);
             if (LIKELY(!METHOD_ENTRY_INVALIDATED(cme) &&
-                       cme->called_id == mid)) {
+                       METHOD_ENTRY_CALLED_ID(cme) == mid)) {
 
                 VM_ASSERT(vm_cc_check_cme(cc, rb_callable_method_entry(klass, mid)));
                 RB_DEBUG_COUNTER_INC(gccct_hit);

@@ -2546,6 +2546,7 @@ unsafe extern "C" {
         idx: ::std::os::raw::c_int,
     ) -> VALUE;
     pub fn rb_METHOD_ENTRY_VISI(me: *const rb_callable_method_entry_t) -> rb_method_visibility_t;
+    pub fn rb_get_cme_called_id(cme: *const rb_callable_method_entry_t) -> ID;
     pub fn rb_get_cme_def_type(cme: *const rb_callable_method_entry_t) -> rb_method_type_t;
     pub fn rb_get_cme_def_body_attr_id(cme: *const rb_callable_method_entry_t) -> ID;
     pub fn rb_get_cme_def_body_optimized_type(
