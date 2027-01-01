@@ -518,7 +518,6 @@ pub struct rb_method_entry_struct {
     pub flags: VALUE,
     pub defined_class: VALUE,
     pub def: *mut rb_method_definition_struct,
-    pub called_id: ID,
     pub owner: VALUE,
 }
 pub type rb_method_entry_t = rb_method_entry_struct;
@@ -527,7 +526,6 @@ pub struct rb_callable_method_entry_struct {
     pub flags: VALUE,
     pub defined_class: VALUE,
     pub def: *mut rb_method_definition_struct,
-    pub called_id: ID,
     pub owner: VALUE,
 }
 pub type rb_callable_method_entry_t = rb_callable_method_entry_struct;

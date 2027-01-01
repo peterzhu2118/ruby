@@ -1171,6 +1171,10 @@ void
 rb_method_definition_set(const rb_method_entry_t *me, rb_method_definition_t *def, void *opts)
 {
     rb_method_definition_t *old_def = me->def;
+
+    /* Without its own called_id, the entry reads it from def. */
+    VM_ASSERT(METHOD_ENTRY_HAS_CALLED_ID(me) || !old_def || old_def->original_id == def->original_id);
+
     /* Release: other ractors read me->def without the VM lock, so what was written
      * to def before this point must be visible to them once the pointer is. */
     rbimpl_atomic_ptr_store((volatile void **)&me->def,
@@ -1321,24 +1325,49 @@ rb_method_definition_create(rb_method_type_t type, ID mid)
     return def;
 }
 
+/* Whether an entry with a definition of this type and original_id must store its own
+ * called_id.  Refined entries always do, even when the two match: move_refined_method()
+ * overwrites them with their original entry, which may be an alias. */
+static inline bool
+method_entry_needs_called_id(ID called_id, rb_method_type_t type, ID original_id)
+{
+    return type == VM_METHOD_TYPE_REFINED || called_id != original_id;
+}
+
 static rb_method_entry_t *
-rb_method_entry_alloc(ID called_id, VALUE owner, VALUE defined_class, rb_method_definition_t *def, bool complement)
+method_entry_alloc(ID called_id, VALUE owner, VALUE defined_class, rb_method_definition_t *def, bool complement, bool has_called_id)
 {
     if (def) method_definition_addref(def, complement);
     if (RTEST(defined_class)) {
         // not negative cache
         VM_ASSERT_TYPE2(defined_class, T_CLASS, T_ICLASS);
     }
-    rb_method_entry_t *me = SHAREABLE_IMEMO_NEW(rb_method_entry_t, imemo_ment, defined_class);
+    rb_method_entry_t *me;
+    if (has_called_id) {
+        struct rb_method_entry_with_called_id *me_with_called_id =
+            SHAREABLE_IMEMO_NEW(struct rb_method_entry_with_called_id, imemo_ment, defined_class);
+        me_with_called_id->called_id = called_id;
+        me = &me_with_called_id->me;
+        me->flags |= IMEMO_FL_USER6; // METHOD_ENTRY_HAS_CALLED_ID
+    }
+    else {
+        me = SHAREABLE_IMEMO_NEW(rb_method_entry_t, imemo_ment, defined_class);
+    }
 
     // mark_and_move_method_entry pins itself when it is in the overloaded_cme table
     rb_gc_register_pinning_obj((VALUE)me);
 
     *((rb_method_definition_t **)&me->def) = def;
-    me->called_id = called_id;
     me->owner = owner;
 
     return me;
+}
+
+static rb_method_entry_t *
+rb_method_entry_alloc(ID called_id, VALUE owner, VALUE defined_class, rb_method_definition_t *def, bool complement)
+{
+    bool has_called_id = !def || method_entry_needs_called_id(called_id, def->type, def->original_id);
+    return method_entry_alloc(called_id, owner, defined_class, def, complement, has_called_id);
 }
 
 static VALUE
@@ -1436,7 +1465,10 @@ rb_method_entry_copy(rb_method_entry_t *dst, const rb_method_entry_t *src)
     method_definition_release(dst->def);
     *(rb_method_definition_t **)&dst->def = method_definition_addref(src->def, METHOD_ENTRY_COMPLEMENTED(src));
     method_definition_reset(dst);
-    dst->called_id = METHOD_ENTRY_CALLED_ID(src);
+    if (METHOD_ENTRY_HAS_CALLED_ID(dst)) {
+        ((struct rb_method_entry_with_called_id *)dst)->called_id = METHOD_ENTRY_CALLED_ID(src);
+    }
+    VM_ASSERT(METHOD_ENTRY_CALLED_ID(dst) == METHOD_ENTRY_CALLED_ID(src));
     RB_OBJ_WRITE((VALUE)dst, &dst->owner, src->owner);
     RB_OBJ_WRITE((VALUE)dst, &dst->defined_class, src->defined_class);
     METHOD_ENTRY_FLAGS_COPY(dst, src);
@@ -1720,7 +1752,10 @@ rb_method_entry_make(VALUE klass, ID mid, VALUE defined_class, rb_method_visibil
     }
 
     /* create method entry */
-    me = rb_method_entry_create(mid, defined_class, visi, NULL);
+    bool has_called_id = def ? method_entry_needs_called_id(mid, def->type, def->original_id)
+                             : method_entry_needs_called_id(mid, type, original_id);
+    me = method_entry_alloc(mid, defined_class, filter_defined_class(defined_class), NULL, false, has_called_id);
+    METHOD_ENTRY_FLAGS_SET(me, visi, ruby_running ? FALSE : TRUE);
     if (def == NULL) {
         def = rb_method_definition_create(type, original_id);
         if (turn_zsuper_to_super) {
@@ -1732,6 +1767,7 @@ rb_method_entry_make(VALUE klass, ID mid, VALUE defined_class, rb_method_visibil
         RB_OBJ_WRITE(me, &def->original_module, me->owner);
     }
     rb_method_definition_set(me, def, opts);
+    VM_ASSERT(METHOD_ENTRY_CALLED_ID(me) == mid);
 
     rb_clear_method_cache(klass, mid);
 

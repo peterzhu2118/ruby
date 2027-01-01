@@ -56,7 +56,6 @@ typedef struct rb_method_entry_struct {
     VALUE flags;
     VALUE defined_class;
     struct rb_method_definition_struct * const def;
-    ID called_id;
     VALUE owner;
 } rb_method_entry_t;
 
@@ -64,9 +63,19 @@ typedef struct rb_callable_method_entry_struct { /* same fields with rb_method_e
     VALUE flags;
     const VALUE defined_class;
     struct rb_method_definition_struct * const def;
-    ID called_id;
     const VALUE owner;
 } rb_callable_method_entry_t;
+
+/* The called_id of most entries equals def->original_id, so it is stored only in
+ * entries where it can differ, such as aliases.  Those have METHOD_ENTRY_HAS_CALLED_ID
+ * set, which is decided when the entry is allocated and never changes.
+ * Use METHOD_ENTRY_CALLED_ID() to read the called_id of any entry. */
+struct rb_method_entry_with_called_id {
+    rb_method_entry_t me;
+    ID called_id;
+};
+
+STATIC_ASSERT(sizeof_rb_method_entry_t, sizeof(rb_method_entry_t) == 4 * sizeof(VALUE));
 
 #define METHOD_ENTRY_VISI(me)  (rb_method_visibility_t)(((me)->flags & (IMEMO_FL_USER0 | IMEMO_FL_USER1)) >> (IMEMO_FL_USHIFT+0))
 #define METHOD_ENTRY_BASIC(me) (int)                   (((me)->flags & (IMEMO_FL_USER2                 )) >> (IMEMO_FL_USHIFT+2))
@@ -78,7 +87,7 @@ extern bool rb_method_entries_assumed_cached;
 #define METHOD_ENTRY_CACHED(me)              (rb_method_entries_assumed_cached || ((me)->flags & IMEMO_FL_USER4))
 #define METHOD_ENTRY_INVALIDATED(me)         ((me)->flags & IMEMO_FL_USER5)
 #define METHOD_ENTRY_INVALIDATED_SET(me)     ((me)->flags |= IMEMO_FL_USER5)
-#define METHOD_ENTRY_CALLED_ID(me)           ((me)->called_id)
+#define METHOD_ENTRY_HAS_CALLED_ID(me)       ((me)->flags & IMEMO_FL_USER6)
 
 #define METHOD_ENTRY_CACHED_SET(me) do { \
     const rb_callable_method_entry_t *rbimpl_cached_me = (me); \
@@ -227,6 +236,20 @@ rb_method_entry_def_acquire(const rb_method_entry_t *me)
 {
     return (rb_method_definition_t *)rbimpl_atomic_ptr_load((void **)&me->def, RBIMPL_ATOMIC_ACQUIRE);
 }
+
+static inline ID
+rb_method_entry_called_id(const rb_method_entry_t *me)
+{
+    if (METHOD_ENTRY_HAS_CALLED_ID(me)) {
+        return ((const struct rb_method_entry_with_called_id *)me)->called_id;
+    }
+    else {
+        return rb_method_entry_def_acquire(me)->original_id;
+    }
+}
+
+/* Accepts both rb_method_entry_t and rb_callable_method_entry_t. */
+#define METHOD_ENTRY_CALLED_ID(me) rb_method_entry_called_id((const rb_method_entry_t *)(me))
 
 static inline const rb_method_entry_t *
 rb_method_alias_original_me(const rb_method_definition_t *def)

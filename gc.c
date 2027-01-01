@@ -6456,7 +6456,7 @@ rb_raw_obj_info_buitin_type(char *const buff, const size_t buff_size, const VALU
                     const rb_method_entry_t *me = (const rb_method_entry_t *)obj;
 
                     APPEND_F(":%s (%s%s%s%s) type:%s aliased:%d owner:%p defined_class:%p",
-                             rb_id2name(METHOD_ENTRY_CALLED_ID(me)),
+                             me->def || METHOD_ENTRY_HAS_CALLED_ID(me) ? rb_id2name(METHOD_ENTRY_CALLED_ID(me)) : "NULL",
                              METHOD_ENTRY_VISI(me) == METHOD_VISI_PUBLIC ?  "pub" :
                              METHOD_ENTRY_VISI(me) == METHOD_VISI_PRIVATE ? "pri" : "pro",
                              METHOD_ENTRY_COMPLEMENTED(me) ? ",cmp" : "",
